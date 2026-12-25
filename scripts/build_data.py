@@ -148,12 +148,15 @@ def main():
     m = json.loads((ROOT / "results/metrics.json").read_text())
     m["stations_now"] = {"stations": len(r), "under_100_homes": int((homes < 100).sum()), "all": pack(some), "by_kind": {k: pack(some[some.kind == k]) for k in ("London", "other towns and cities", "rural")}, "outside_england": int((r.outside > 0).sum()),
                          "inner_ring": {"denser_than_outer": int((density(some.homes_400, some.dev_400) > density(some.homes_800, some.dev_800)).sum())}}
+    from station_density import tool  # reads the tables written above
+
+    spans = [tool._part(r.loc[i], ("400", "800"))["range"] for i in some.index]
+    m["stations_now"]["range_against_35"] = {"all_of_it_below": sum(hi < MINIMUM for _, hi in spans), "crosses": sum(lo < MINIMUM <= hi for lo, hi in spans), "all_of_it_at_or_above": sum(lo >= MINIMUM for lo, _ in spans)}
+    below = lambda k: density(some.homes_400 + some.homes_800, some[f"{k}_400"] + some[f"{k}_800"]) < MINIMUM  # noqa: E731
+    m["stations_now"]["land_rule_decides_the_side_of_35"] = int((below("tight") != below("loose")).sum())
+    m["stations_now"]["fewer_homes_than_in_the_test"] = int((some.homes_400 + some.homes_800 < m["homes_in_the_smallest_ring"]).sum())
     (ROOT / "results/metrics.json").write_text(json.dumps(m, indent=1) + "\n")
     print(json.dumps(m["stations_now"], indent=0))
-    show = ["label", "whole", "land", "land_tight", "land_loose", "middle", "below_35", "homes_400", "homes_800", "outside"]
-    print(some.sort_values("land")[show].iloc[[*range(12), *range(-12, 0)]].round(1).to_string())
-    print(r[r.name.isin(["Bayford", "Knebworth", "Surbiton", "Reading", "Hitchin", "Letchworth Garden City", "Stratford", "Ashwell & Morden"])][show].round(1).to_string())
-    print(r[r.outside > 0][["label", "outside", "region", "e", "n"]].sort_values("outside").tail(40).to_string())
 
 
 if __name__ == "__main__":

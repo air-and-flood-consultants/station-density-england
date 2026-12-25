@@ -2,7 +2,7 @@
 
     python scripts/fetch_counts.py --raw <folder>
 
-A file that is already there is kept. About 1.2 GB.
+A file that is already there is kept. About 1 GB.
 """
 
 from __future__ import annotations

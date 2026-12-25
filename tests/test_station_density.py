@@ -132,7 +132,7 @@ def test_every_answer_says_what_the_policy_measures(bayford):
         assert "a low figure here is not a breach of the policy" in text and "net developable area of that scheme" in text
         assert "does not say whether the station counts as well-connected, how many homes could be built" in text
     assert "within 25 m of a building" in bayford["developed_land"]["note"] and "fields" in bayford["whole_circle"]["note"]
-    assert bayford["stations_in_the_same_kind_of_place"]["kind"] == bayford["place"]["kind_of_place"]
+    assert bayford["stations_in_the_same_kind_of_place"]["kind"] == "rural places"
 
 
 def test_ways_to_name_a_station():
@@ -172,6 +172,7 @@ def test_warnings_where_they_belong():
     homes, young = v.homes_400 + v.homes_800, v.young_400 + v.young_800
     say = lambda i: " ".join(tool._around(int(i))["read_this"][:-3])  # noqa: E731
     assert "one farm or terrace changes the density" in say(homes.idxmin())
+    assert "fewer homes than any group in the test" in say(find("Bayford")) and "fewer homes than" not in say(find("Surbiton"))
     assert "newer than the census" in say((young / homes.clip(lower=1)).where(homes > 1000).idxmax())
     assert "outside the outline of England" in say(v.outside.idxmax())
     quiet = v.index[(homes > 1000) & (young / homes < 0.05) & (v.outside == 0) & (v.water_400 + v.water_800 < 5)][0]

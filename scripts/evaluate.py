@@ -172,7 +172,7 @@ def main():
     err = lambda m: d.assign(x=np.abs(d[m] / d["count"] - 1)).groupby("lad").x.median()  # noqa: E731
     of = spread_of(d, methods, "lad")
     out |= {
-        "stations": len(st), "rings_same_as_another": twice, "rings_left_out_on_both_sides": mixed, "homes_in_the_middle_ring": float(d["count"].median()), "msoa_homes_middle": float(msoa.median()), "lsoa_homes_middle": float(np.median(count)),
+        "stations": len(st), "rings_same_as_another": twice, "rings_left_out_on_both_sides": mixed, "homes_in_the_middle_ring": float(d["count"].median()), "homes_in_the_smallest_ring": float(d["count"].min()), "homes_in_the_smallest_hundredth_of_rings": float(d["count"].quantile(0.01)), "msoa_homes_middle": float(msoa.median()), "lsoa_homes_middle": float(np.median(count)),
         "homes_2026": float(count.sum()), "households_2021": float(homes_2021.sum()), "address_points": int(u.points.sum()), "points_in_new_postcodes": int(u.points[young].sum()), "homes_in_new_postcodes_share": float(np.nansum(shared(a.set_index("lsoa").homes_2026, homes_in_postcode(u, NEW), u.lsoa)[young]) / count.sum()),
         "test_half": {"councils": int(d.lad.nunique()), "rings": len(d), "methods": {k: {**score(d[k], d["count"]), **of.get(k, {})} for k in said}, "inside": float(inside(d.tool, d["count"], w_ring, d.new).mean()), "inside_first_range": float(inside(d.tool, d["count"], w_first).mean()),
                       "councils_better_than": {m: [int((err("tool") < err(m)).sum()), int((err("tool") > err(m)).sum())] for m in ("points", "census")}},
@@ -195,7 +195,7 @@ def main():
     before = json.loads(f.read_text()) if f.exists() else {}
     f.write_text(json.dumps({**{k: v for k, v in before.items() if k == "stations_now"}, **out}, indent=1) + "\n")
     q = out["test_half"]["methods"]["tool"]
-    good = {"rings": len(d), "councils": out["test_half"]["councils"], "middle": q["middle"], "worst_tenth": q["worst_tenth"], "inside": out["test_half"]["inside"], "points": out["test_half"]["methods"]["points"]["middle"], "census": out["test_half"]["methods"]["census"]["middle"],
+    good = {"smallest": int(out["homes_in_the_smallest_ring"]), "rings": len(d), "councils": out["test_half"]["councils"], "middle": q["middle"], "worst_tenth": q["worst_tenth"], "inside": out["test_half"]["inside"], "points": out["test_half"]["methods"]["points"]["middle"], "census": out["test_half"]["methods"]["census"]["middle"],
             "by_kind": {k: {"rings": v["rings"], "middle": v["tool"]["middle"], "worst_tenth": v["tool"]["worst_tenth"], "inside": v["inside"]} for k, v in out["by_kind"].items()}, "widths": out["widths"], "block_inside": out["postcodes_test_half"]["range"]["inside"]}
     (ROOT / "data").mkdir(exist_ok=True)
     (ROOT / "data/how_good.json").write_text(json.dumps(good, indent=1) + "\n")

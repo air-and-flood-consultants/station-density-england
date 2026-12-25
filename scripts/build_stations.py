@@ -25,7 +25,7 @@ from methods import CENSUS, homes_in_postcode, shared  # noqa: E402
 from station_density.model import CELL, LOOSE, REACH, SMALLEST_BLOCK, TIGHT, developed, street_blocks  # noqa: E402
 
 HALF = 1200
-"""Half the side of the window around a station, in metres."""
+"""Half the side of the window around a station, in metres. Blocks are cut at a circle of this radius, because the map and the address points were read up to 1,300 m from each station."""
 RULES = {"dev": REACH, "tight": TIGHT, "loose": LOOSE}
 
 
@@ -70,7 +70,8 @@ def station(job) -> tuple[dict, pd.DataFrame]:
     row["lsoas"] = len(cut)
 
     lines = np.concatenate([land["road"], land["rail"], shapely.boundary(land["water"]) if len(land["water"]) else []])
-    b = street_blocks(shapely.intersection(lines, box), box) if len(lines) else np.array([box])
+    edge = shapely.buffer(shapely.Point(e, n), HALF, quad_segs=32)
+    b = street_blocks(shapely.intersection(lines, edge), edge) if len(lines) else np.array([edge])
     size = shapely.area(b) / 1e4
     b = b[size > 0.02]
     ids = rasterize([(g, j + 1) for j, g in enumerate(b)], out_shape=(side, side), transform=t, dtype="int32")
@@ -91,7 +92,7 @@ def station(job) -> tuple[dict, pd.DataFrame]:
     for k in RULES:
         out[k] = np.bincount(ids[dev[k]], minlength=m + 1)[1:] * CELL * CELL / 1e4
     out["gross"] = shapely.area(b) / 1e4
-    out["edge"] = shapely.intersects(b, shapely.boundary(box))
+    out["edge"] = shapely.intersects(b, shapely.boundary(edge))
     out["touches"] = shapely.distance(b, shapely.Point(e, n)) <= 800
     row["not_in_a_block"] = h[in_window][~ok & (dist[in_window] <= 800)].sum()
     return row, out[out.touches].drop(columns="touches")

@@ -53,7 +53,8 @@ def main():
     m = json.loads((ROOT / "results/metrics.json").read_text())
     v = tables.stations()
     clean = lambda x: None if not np.isfinite(x) else int(x) if float(x).is_integer() else float(x)  # noqa: E731
-    turn = turns(v)
+    turn, usual = turns(v), {k: tool.usual(k) for k in tool.KINDS}
+    usual = {k: {"stations": u["stations"], "middle": tool.plain(u["middle"]), "half_between": [tool.plain(x) for x in u["half_between"]]} for k, u in usual.items()}
     stations = [
         {"name": r["name"], "also": r.also, "label": r.label, "networks": r.networks, "council": r.council, "kind": r.kind, "e": int(r.e), "n": int(r.n), "lat": r.lat, "lon": r.lon, "outside": clean(r.outside), "turn": turn[i],
          "rings": [[clean(r[f"{k}_{q}"]) for k in ("homes", "young", "dev", "tight", "loose", "water")] for q in ("400", "800")], "blocks": int(r.blocks), "mid": [clean(r[k]) for k in ("middle", "middle_tight", "middle_loose")],
@@ -62,7 +63,7 @@ def main():
     ]
     block, sizes = pack()
     js = (ROOT / "scripts/page.js").read_text(encoding="utf-8")
-    words = {"breach": tool.NOT_A_BREACH, "settlement": tool.SETTLEMENT, "not_said": tool.NOT_SAID, "land": tool.LAND_RULE, "range": tool.RANGE, "circle": tool.CIRCLE, "date": tool.DATE, "caution": tool.CAUTION}
+    words = {"breach": tool.NOT_A_BREACH, "settlement": tool.SETTLEMENT, "not_said": tool.NOT_SAID, "land": tool.LAND_RULE, "range": tool.RANGE, "circle": tool.CIRCLE, "date": tool.DATE, "caution": tool.CAUTION, "small": tool.small(), "kinds": tool.KINDS}
     for key, value in {"ramp": SEQUENTIAL, "area": circle_hectares(800), "words": words, "fewest": FEWEST, "smallest": SMALLEST_BLOCK, "few": tool.FEW_HOMES, "many_new": tool.MANY_NEW}.items():
         js = js.replace(f"%%{key}%%", json.dumps(value, ensure_ascii=False))
 
@@ -81,16 +82,16 @@ def main():
         '<div class="lede pick"><label>Colour of the dots: <select id="layer"><option value="land">homes per hectare of developed land</option><option value="whole">homes per hectare of all land in the circle</option><option value="middle">homes per hectare in the block of the middle home</option></select></label></div><p hidden>',
         tiles=[
             (f"{every['developed_land']['0.5']:.0f} per hectare", f"homes on developed land within 800 m of the middle station in England. On all land in the circle it is {every['whole_circle']['0.5']:.0f}"),
-            (f"{every['developed_below_35']:.0%} of stations", f"have fewer than 35 homes per hectare of developed land around them now: {kinds['London']['developed_below_35']:.0%} in London, {kinds['other towns and cities']['developed_below_35']:.0%} in other towns and cities, {kinds['rural']['developed_below_35']:.0%} in rural places"),
+            (f"{every['developed_below_35']:.0%} of stations", f"with 100 homes or more near them have fewer than 35 per hectare of developed land now: {kinds['London']['developed_below_35']:.0%} in London, {kinds['other towns and cities']['developed_below_35']:.0%} in other towns and cities, {kinds['rural']['developed_below_35']:.0%} in rural places"),
             (f"{way['tool']['middle']:.1f}% out", f"is the middle error of the count of homes, in {t['councils']} councils held back from every choice. Address points alone: {way['points']['middle']:.1f}%. The census of 2021 alone: {way['census']['middle']:.1f}%"),
         ],
-        data={"stations": stations, "usual": {k: tool.usual(k) for k in now["by_kind"]}, "good": tables.how_good(), "sizes": sizes, "pack": block},
+        data={"stations": stations, "usual": usual, "good": tables.how_good(), "sizes": sizes, "pack": block},
         map_js=js,
         legend_html='<div class="legend" id="key"></div><p class="lede" id="note" style="margin-top:8px"></p>',
         body='<h2>Your station</h2><div class="bars" id="answer"><p id="where" style="margin:0 0 10px"></p><div id="result" role="status"></div></div>'
         '<h2>Stations side by side</h2><div id="side"></div><button type="button" id="save" hidden>Save this table as a spreadsheet</button><p class="lede" style="margin-top:10px">Homes per hectare within 800 m, least dense developed land first. Tap a station to open it.</p>'
         f"<h2>How do stations differ?</h2><p class=\"lede\">Homes per hectare of developed land within 800 m now. Half of the stations are between the two middle columns. The {now['under_100_homes']} stations with fewer than 100 homes around them are left out. If developed land is drawn at 15 m or 40 m from a building instead of 25 m, the share of all stations below 35 is {every['developed_below_35_tight']:.0%} or {every['developed_below_35_loose']:.0%}.</p>"
-        + table(["Stations in", "Number", "Lower quarter", "Middle", "Upper quarter", "Below 35", "Below 45"], [[k[0].upper() + k[1:], f"{d['stations']:,}", *(f"{d['developed_land'][q]:.0f}" for q in ("0.25", "0.5", "0.75")), f"{d['developed_below_35']:.0%}", f"{d['developed_below_45']:.0%}"] for k, d in (*kinds.items(), ("all of England", every))])
+        + table(["Stations in", "Number", "Lower quarter", "Middle", "Upper quarter", "Below 35", "Below 45"], [[tool.KINDS.get(k, k)[0].upper() + tool.KINDS.get(k, k)[1:], f"{d['stations']:,}", *(tool.plain(d["developed_land"][q]) for q in ("0.25", "0.5", "0.75")), f"{d['developed_below_35']:.0%}", f"{d['developed_below_45']:.0%}"] for k, d in (*kinds.items(), ("all of England", every))])
         + f"<h2>How far out is each method?</h2><p class=\"lede\">Middle error of the count of homes, in per cent, for {t['rings']:,} groups of census areas around stations in {t['councils']} councils. Every method was told only the homes of areas about five times as large as those it had to say. Shorter is better.</p>"
         + bars([(names[k], way[k]["middle"], k != "tool") for k in order], top=max(way[k]["middle"] for k in order), fmt="{:.1f}")
         + "<h2>Where is it less certain?</h2><p class=\"lede\">Middle error in per cent, and how often the count fell inside the range, built to hold 80%. The part of the range for new homes was added after the first test, because the first range held too few counts where many homes were new.</p>"

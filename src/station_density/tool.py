@@ -30,6 +30,7 @@ LAND_RULE = f"Developed land is all land within {REACH} m of a building, less op
 RANGE = f"The range takes in the error of the count of homes, and developed land drawn at {TIGHT} m or {LOOSE} m from a building instead of {REACH} m"
 CIRCLE = "The circle is a straight line of 800 m from the station's point on the map, not a walk along streets"
 DATE = "Homes on the council tax list of 31 March 2026, placed with the census of March 2021 and the address list of December 2026"
+KINDS = {"London": "London", "other towns and cities": "other towns and cities", "rural": "rural places"}
 CAUTION = (
     "Homes standing now, on all developed land within 800 m in a straight line. Policy L3 (35 or 45 homes per hectare) is measured on a new scheme's own net developable area, so a low figure is not a breach. "
     "Does not say whether a station is well-connected or what could be built."
@@ -142,7 +143,7 @@ def beside(value: float, low: float, high: float) -> str:
 
 def plain(x: float) -> str:
     """A density for people: one decimal under 10, whole numbers above."""
-    return f"{x:.1f}" if 0 < x < 10 else f"{x:,.0f}"
+    return f"{x:.1f}" if 0 < round(x, 1) < 10 else f"{x:,.0f}"
 
 
 @lru_cache(maxsize=4)
@@ -151,7 +152,7 @@ def usual(kind: str) -> dict:
     v = tables.stations()
     homes, dev = v.homes_400 + v.homes_800, v.dev_400 + v.dev_800
     d = density(homes, dev)[((v.kind == kind) & (homes >= FEW_HOMES)).to_numpy()]
-    return {"stations": len(d), "middle": round(float(np.median(d)), 1), "half_between": [round(float(np.quantile(d, q)), 1) for q in (0.25, 0.75)], "note": "Homes per hectare of developed land within 800 m, stations with under 100 homes left out"}
+    return {"stations": len(d), "middle": round(float(np.median(d)), 2), "half_between": [round(float(np.quantile(d, q)), 2) for q in (0.25, 0.75)], "note": "Homes per hectare of developed land within 800 m, stations with under 100 homes left out"}
 
 
 def _place(i: int) -> dict:
@@ -172,11 +173,17 @@ def _tested(i: int) -> dict:
     return out
 
 
+def small() -> str:
+    return f"This circle has fewer homes than any group in the test, which had {tables.how_good()['smallest']:,} or more. The range here is carried over from larger ones, so take it with care."
+
+
 def _read_this(i: int, whole: float) -> list[str]:
     r, out = tables.stations().loc[i], []
     homes, new = r.homes_400 + r.homes_800, r.young_400 + r.young_800
     if homes < FEW_HOMES:
         out.append(f"Only about {homes:.0f} homes stand in this circle, so one farm or terrace changes the density. Look at the map rather than at the figure.")
+    elif homes < tables.how_good()["smallest"]:
+        out.append(small())
     if r.outside > 0:
         out.append(f"{r.outside:.0%} of the circle is outside the outline of England: sea, tidal river or, at the border, Wales or Scotland. Homes there are not counted, and the figure for the whole circle is lower for it.")
     if homes >= FEW_HOMES and new / homes > MANY_NEW:
@@ -200,13 +207,13 @@ def _around(i: int) -> dict:
     out["developed_land"] = {**every, "note": LAND_RULE + ". " + RANGE}
     if "homes_per_hectare" in every:
         out["developed_land"]["beside_35_and_45"] = beside(every["homes_per_hectare"], *every["range"])
-    out["stations_in_the_same_kind_of_place"] = {"kind": r.kind, **usual(r.kind)}
+    out["stations_in_the_same_kind_of_place"] = {"kind": KINDS[r.kind], **usual(r.kind)}
     out["rings"] = {"up to 400 m": _part(r, ("400",)), "400 m to 800 m": _part(r, ("800",))}
     if r.blocks and np.isfinite(r.middle):
         out["street_blocks"] = {
             "blocks_with_homes": int(r.blocks), "middle_home_stands_at": float(r.middle), "middle_home_range": [float(r.middle_loose), float(r.middle_tight)], "half_of_homes_between": [float(r.lower_quarter), float(r.upper_quarter)],
             **{f"homes_in_blocks_below_{x}": {"share": float(r[f"below_{x}"]), "range": sorted([float(r[f"below_{x}_tight"]), float(r[f"below_{x}_loose"])])} for x in (MINIMUM, MINIMUM_FREQUENT)},
-            "note": f"A street block is the land enclosed by streets, railways or water, up to the middle of the street. Its density is its homes on its developed land. Half of the homes in the circle stand in blocks less dense than the middle one. The ranges here come from developed land at {TIGHT} m and {LOOSE} m only",
+            "note": f"A street block is the land enclosed by streets, railways or water, up to the middle of the street. Dead-end streets do not divide it. Its density is its homes on its developed land. Half of the homes in the circle stand in blocks less dense than the middle one. The ranges here come from developed land at {TIGHT} m and {LOOSE} m only",
         }
     out["read_this"] = [*_read_this(i, area), NOT_A_BREACH, SETTLEMENT, NOT_SAID]
     out["how_good"] = _tested(i)
@@ -220,7 +227,7 @@ def block(i: int, b: pd.Series) -> dict:
     out = _dense(b.homes, b.new, b.dev, b.tight, b.loose, tables.how_good()["widths"]["block"])
     out["beside_35_and_45"] = beside(out["homes_per_hectare"], *out["range"])
     if b.cut:
-        out["note"] = "This block runs on for more than 1.2 km north, south, east or west of the station. Only the part inside that was measured"
+        out["note"] = "This block runs on for more than 1.2 km from the station. Only the part inside that was measured"
     return out
 
 
@@ -242,7 +249,7 @@ def at(where: str) -> dict:
         a = _part(v.loc[s], ("400", "800"))
         out["stations_within_800_m"].append({"station": v.label[s], "metres": int(round(d[s], -1)), "homes_per_hectare_whole_circle": round(a["homes"] / circle_hectares(RINGS[1]), 1), "homes_per_hectare_developed_land": a.get("homes_per_hectare"), "range": a.get("range")})
     out["read_this"] = [NOT_A_BREACH, SETTLEMENT, NOT_SAID]
-    out["block_note"] = f"A street block goes up to the middle of the streets around it. {LAND_RULE}. {RANGE}. In a test on whole postcodes, told only the homes of a census area of about 125 homes, {tables.how_good()['block_inside']:.0%} of the counts of 2021 fell inside the range. New homes in a block could not be tested"
+    out["block_note"] = f"A street block goes up to the middle of the streets around it. Dead-end streets do not divide it. {LAND_RULE}. {RANGE}. In a test on whole postcodes, told only the homes of a census area of about 125 homes, {tables.how_good()['block_inside']:.0%} of the counts of 2021 fell inside the range. New homes in a block could not be tested"
     return out
 
 

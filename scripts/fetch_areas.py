@@ -46,7 +46,7 @@ def main():
     raw = ap.parse_args().raw
     d = rows("OA_2021_EW_BGC_V2_RUC", "OA21CD,Shape__Area", "OA21CD").set_axis(["oa", "area"], axis=1)
     d.to_parquet(raw / "oa_area.parquet")
-    print(f"{len(d):,} output areas, {d.area.sum() / 1e10:,.0f} thousand km2")
+    print(f"{len(d):,} output areas, {d.area.sum() / 1e9:,.0f} thousand km2")
     for name in ("LAD26_CTRY26_UK_LU", "RGN_DEC_2026_EN_NC"):
         first = ask(name, resultRecordCount=1)["features"][0]["attributes"]
         code = next(c for c in first if c.endswith("CD"))
