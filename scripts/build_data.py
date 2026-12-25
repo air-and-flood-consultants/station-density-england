@@ -125,6 +125,7 @@ def main():
         raise SystemExit(f"two stations have the same label: {r.label[r.label.duplicated(keep=False)].tolist()}")
     ring = [f"{k}_{q}" for q in ("400", "800") for k in ("homes", "young", "dev", "tight", "loose", "water")]
     share = [c for c in r if c.startswith("below_")]
+    ring.append("bare")  # homes in the circle at an address with no mapped building near it
     r[ring] = r[ring].astype(float).round(1)
     r[share] = r[share].round(3)
     mid = ["middle", "middle_tight", "middle_loose", "lower_quarter", "upper_quarter"]
@@ -154,6 +155,15 @@ def main():
     m["stations_now"]["range_against_35"] = {"all_of_it_below": sum(hi < MINIMUM for _, hi in spans), "crosses": sum(lo < MINIMUM <= hi for lo, hi in spans), "all_of_it_at_or_above": sum(lo >= MINIMUM for lo, _ in spans)}
     below = lambda k: density(some.homes_400 + some.homes_800, some[f"{k}_400"] + some[f"{k}_800"]) < MINIMUM  # noqa: E731
     m["stations_now"]["land_rule_decides_the_side_of_35"] = int((below("tight") != below("loose")).sum())
+    wide = some[["below_35", "below_35_tight", "below_35_loose"]]
+    wide = (wide.max(axis=1) - wide.min(axis=1)).round(3)
+    m["stations_now"]["share_below_35_range"] = {"wider_than_20_points": int((wide > 0.2).sum()), "wider_than_40_points": int((wide > 0.4).sum())}
+    bare = some.bare / (some.homes_400 + some.homes_800)
+    m["stations_now"]["homes_with_no_mapped_building"] = {"middle_share": float(bare.median()), "highest_share": float(bare.max()), "stations_warned": int((bare > tool.MANY_BARE).sum())}
+    # two entries close together, such as a railway station and the tram stop outside it under another name
+    pairs = cKDTree(some[["e", "n"]].to_numpy()).query_pairs(150, output_type="ndarray")
+    one = np.delete(np.arange(len(some)), np.unique(pairs.max(axis=1)))
+    m["stations_now"]["within_150_m_of_another"] = {"stations": int(len(np.unique(pairs))), "left_when_one_of_each_is_kept": len(one), "developed_below_35": float((some.land.iloc[one] < MINIMUM).mean()), "developed_land_middle": float(some.land.iloc[one].median())}
     m["stations_now"]["fewer_homes_than_in_the_test"] = int((some.homes_400 + some.homes_800 < m["homes_in_the_smallest_ring"]).sum())
     (ROOT / "results/metrics.json").write_text(json.dumps(m, indent=1) + "\n")
     print(json.dumps(m["stations_now"], indent=0))

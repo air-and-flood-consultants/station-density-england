@@ -4,7 +4,7 @@
     python scripts/check_page.py --show "Bayford, East Hertfordshire"   opens the page at one station instead, to look at it
     python scripts/make_map.py                   writes the clean page again. Always do this afterwards.
 
-The check opens every station, compares its figures, its notes and the shares in blocks, asks for 300 names, taps every row of every council's table and compares 3,000 street blocks.
+The check opens every station, compares its figures, its notes, the shares in blocks and its spreadsheet row, asks for 300 names, taps every row of every council's table and compares 3,000 street blocks.
 """
 
 from __future__ import annotations
@@ -25,8 +25,9 @@ S.forEach((s,i)=>{const a=ALL[i],q=x=>x.value===undefined?[x.homes,x.homesRange,
 let blocks=0,off=[];for(let i=0;i<N;i++){picked=i;answer();const t=$('result').textContent;if($('where').textContent.includes(S[i].label)&&t.length>400&&!/NaN|undefined|Infinity|null/.test(t))open++}
 for(const[i,j,say]of T.blocks){const b={homes:B.homes[j]/10,young:B.new[j]/10,dev:B.dev[j]/100,tight:B.tight[j]/100,loose:B.loose[j]/100,cut:B.cut[j]};if(same(b.homes<FEWEST||b.dev<SMALLEST?null:[dense(b.homes,b.young,b.dev,b.tight,b.loose,W.block).value,dense(b.homes,b.young,b.dev,b.tight,b.loose,W.block).range],say))blocks++;else off.push([i,j,say])}
 let names=0,odd=[];for(const[q,w]of T.names){const m=matches(q).map(i=>S[i].label).sort();if(same(m,w))names++;else odd.push([q,m.slice(0,3),w.slice(0,3)])}
+let sheets=0,wrong=[];S.forEach((s,i)=>{const got=sheet(i).map(x=>x===undefined?'':x);if(same([COLUMNS,got],[T.columns,T.sheets[i]]))sheets++;else wrong.push([s.label,got.filter((x,k)=>x!==T.sheets[i][k]).slice(0,3)])});
 picked=-1;let rows=0,all=0;B=null;dots.splice(0);$('map').scrollIntoView=()=>{};/* no map to draw, so that all rows can be tapped quickly */for(const o of[...$('go').options].slice(1)){council=o.value;options();side();const many=$('side').querySelectorAll('button').length;for(let k=0;k<many;k++){all++;const b=$('side').querySelectorAll('button')[k],name=b.textContent;b.click();if($('where').textContent.includes(name)&&$('station').value===S[picked].label&&S[picked].council===council)rows++}}
-document.querySelector('.tiles').remove();document.querySelector('h1').textContent=`${ok} of ${N} stations agree, ${open} open, ${blocks} of ${T.blocks.length} blocks, ${names} of ${T.names.length} names, ${rows} of ${all} rows open their station. `+JSON.stringify([bad.slice(0,1),off.slice(0,2),odd.slice(0,3)])})()</script>
+document.querySelector('.tiles').remove();document.querySelector('h1').textContent=`${ok} of ${N} stations agree, ${open} open, ${blocks} of ${T.blocks.length} blocks, ${names} of ${T.names.length} names, ${rows} of ${all} rows open their station, ${sheets} spreadsheet rows. `+JSON.stringify([wrong.slice(0,2),bad.slice(0,1),off.slice(0,2),odd.slice(0,3)])})()</script>
 """
 SHOW = """
 <script>(async()=>{while(!B)await new Promise(r=>setTimeout(r,50));document.querySelector('.tiles').style.display='none';$('go').value=%s;$('go').dispatchEvent(new Event('change'));$('station').value=%s;$('station').dispatchEvent(new Event('change'))})()</script>
@@ -68,7 +69,11 @@ def main():
         except tool.CannotAnswer:
             hit = []
         names.append([q, hit])
-    f.write_text(page.replace("</body>", JS.replace("%s", json.dumps({"asks": asks, "blocks": blocks, "names": names}), 1) + "</body>"), encoding="utf-8")
+    d = tool.ranking().drop(columns="region")
+    label = d.set_index(["station", "networks", "council"]).index
+    d = d.astype(object).where(d.notna(), "").set_axis(label).loc[[tuple(x) for x in v[["name", "networks", "council"]].to_numpy()]]
+    sheets = [[int(x) if isinstance(x, float) and x.is_integer() else x for x in r] for r in json.loads(d.to_json(orient="values"))]
+    f.write_text(page.replace("</body>", JS.replace("%s", json.dumps({"columns": list(d.columns), "sheets": sheets, "asks": asks, "blocks": blocks, "names": names}), 1) + "</body>"), encoding="utf-8")
     print(f"the check is in docs/index.html: {len(asks)} stations, {len(blocks)} blocks, {len(names)} names. Write the clean page again afterwards")
 
 

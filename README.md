@@ -4,7 +4,7 @@
 
 Since August 2026 [national policy L3](https://www.gov.uk/guidance/national-planning-policy-framework-chapter-12-making-effective-use-of-land-l1-3) asks new housing near a well-connected station for at least 35 homes per hectare, or 45 where trains are frequent. It also asks schemes in settlements to help raise the density of the area. So planning officers have to know the density that is there.
 When the rule was a draft, with 40 and 50 in it, officers in [North Hertfordshire](https://democracy.north-herts.gov.uk/documents/s30634/Appendix%20A%20NPPF%202026%20-%20North%20Hertfordshire%20Council%20Response.pdf) warned that it could force densities that do not suit country stations.
-Officers in [East Herts](https://democracy.eastherts.gov.uk/documents/s71984/Proposed%20Reforms%20to%20the%20National%20Planning%20Policy%20Framework.pdf?J=1) named Bayford as their main worry.
+Officers in [East Herts](https://democracy.eastherts.gov.uk/documents/s71984/Proposed%20Reforms%20to%20the%20National%20Planning%20Policy%20Framework.pdf?J=1) worried about something else: that the draft would open Green Belt land round stations where development would not be sustainable, Bayford above all.
 
 Pick a railway, Underground, tram or light rail station in England. The tool gives the homes per hectare within 800 m, on all land and on developed land, in two rings and street block by street block, each with a range.
 
@@ -21,7 +21,7 @@ Pick a railway, Underground, tram or light rail station in England. The tool giv
 **What counts as developed land:** all land within 25 m of a building, less open water, parks, playing fields, golf courses, allotments and cemeteries. We chose the 25 m. So every figure is also worked out at 15 m and 40 m.
 
 - **Three in four stations have fewer than 35 homes per hectare of developed land around them now.** It is 76% of the 2,461 stations with 100 homes or more within 800 m (71% with the 15 m rule, 78% with the 40 m rule). At 1,709 stations the whole range is below 35, at 519 it is 35 or more, and at 233 it crosses 35.
-- **The middle station has 24 homes per hectare of developed land, and 16 over the whole circle.** The two figures answer different questions, so the tool always gives both.
+- **The middle one of these 2,461 stations has 24 homes per hectare of developed land, and 16 over the whole circle.** The two figures answer different questions, so the tool always gives both.
 - **London is another world.** Its middle station has 47 on developed land, and 33% of its stations are below 35. In other towns and cities the middle is 23 and 86% are below. All 453 stations in rural places are below 35, and their middle is 12.
 - **One circle holds very different streets.** Around Hitchin developed land has 28 homes per hectare. Of the homes there, 70% stand in street blocks below 35 and the rest in denser ones.
 - **Bayford** has about 142 homes within 800 m: 5.2 per hectare of developed land (range 3.2 to 8.6) and 0.7 over the whole circle.
@@ -37,29 +37,35 @@ Six stations as examples:
 | Station | Homes within 800 m | Whole circle | Developed land | Range | Homes in blocks below 35 |
 |---|---|---|---|---|---|
 | Bayford | 142 | 0.7 | 5.2 | 3.2 to 8.6 | 100% |
-| Knebworth | 1,871 | 9.3 | 16 | 14 to 20 | 100% |
+| Knebworth | 1,871 | 9.3 | 16 | 14 to 20 | 100% (98% to 100%) |
 | Hitchin | 4,234 | 21 | 28 | 26 to 32 | 70% |
 | Reading | 7,012 | 35 | 47 | 38 to 59 | 7% |
-| Surbiton | 9,073 | 45 | 49 | 46 to 54 | 15% |
+| Surbiton | 9,073 | 45 | 49 | 46 to 54 | 15% (11% to 15%) |
 | Pimlico | 20,619 | 103 | 143 | 134 to 156 | 1% |
+
+In brackets: the lowest and highest share with the 15 m, 25 m and 40 m rules, where they differ. At 115 of the 2,461 stations they are more than 20 points apart, and at 15 more than 40 points. At Reading Green Park the share is 9%, but it could be 2% to 90%. The tables and spreadsheets show it for every station.
 
 ## How good is it?
 
 No open list says how many homes stand in each street in 2026. The finest one is the council tax list by small census area, and the tool uses it. So we tested one step up: told only the homes of areas about five times as large, how well does the method say those of the small ones around each station? Councils were held back from every choice.
 
+**A plain sum does as well as this tool in that test.** The sum takes the households of 2021 in each small area and adds one home for each address point in a newer postcode. Our own idea, the census count of each postcode, adds nothing there.
+
 | Method | Middle error | One in ten is out by more than |
 |---|---|---|
-| Shared by area of land | 17.6% | 81.6% |
-| Shared by address points | 4.5% | 17.7% |
-| Machine learning, without the census by postcode | 2.0% | 7.9% |
-| Shared by the households of 2021 | 1.9% | 9.0% |
-| This tool, with new postcodes by machine learning | 1.3% | 6.0% |
-| **This tool** | **1.3%** | **5.4%** |
+| Shared by area of land | 17.64% | 81.6% |
+| Shared by address points | 4.53% | 17.7% |
+| Machine learning, without the census by postcode | 1.97% | 7.9% |
+| Shared by the households of 2021 | 1.86% | 9.0% |
+| This tool, with new postcodes by machine learning | 1.34% | 6.0% |
+| **This tool** | **1.25%** | **5.4%** |
+| **Plain sum: households of 2021 plus address points in newer postcodes** | **1.24%** | **5.2%** |
 
-- That is for 1,501 groups of census areas in 175 councils. The middle error of the tool was 1.25% (95% range 1.13% to 1.44%). With 20 other ways to divide the councils it was 1.25% to 1.48%, and better than address points and than the census of 2021 in all 20.
-- **Most of the gain over the census of 2021 is where homes were added.** In the quarter of groups that grew fastest the tool was 2.9% out and the census 5.7%. In the other three quarters it was 1.1% against 1.3%. The tool was better in 120 of the 175 councils and worse in 55.
+- That is for 1,501 groups of census areas in 175 councils. The middle error of the tool was 1.25% (95% range 1.13% to 1.44%). The plain sum was better in 105 of the councils and the tool in 70. With 20 other ways to divide the councils the tool had 1.25% to 1.48% and the plain sum 1.26% to 1.44%.
+- **Why the tool still uses the census by postcode:** a plain sum gives the homes of a whole area. A circle or a street cuts through areas, and then something has to say where in the area the homes are. We compared two ways to do that, in 2021. Placing them by address points gave another count than the census by postcode: 2.5% apart at the middle station, and 7.1% at the middle rural one. That shows that the choice matters. It does not show how right the tool is, and our test cannot show that either.
+- **The gain over the census of 2021 alone comes from counting new postcodes.** In the quarter of groups that grew fastest the tool was 2.9% out and the census 5.7%. In the other three quarters it was 1.1% against 1.3%.
 - **The range held 86% of the counts.** It was built to hold 80%. In rural places it held 81%. Where homes grew fastest it held 78%. Our first range held only 58% there, so we added a part for new homes. We did that after we had seen the test.
-- **Developed land and street blocks could not be tested**, because nobody publishes a count of either.
+- **Developed land and street blocks could not be tested**, because nobody publishes a count of either. The width of the range of a block is borrowed from a rougher method.
 
 ## Use it
 
@@ -129,6 +135,7 @@ Density around stations has been measured before, and well. We found no open tab
 
 - Centre for Cities, [Mind the density gap](https://www.centreforcities.org/publication/mind-the-density-gap-how-britains-big-cities-can-build-more-homes-near-train-stations/) (September 2026), measures the floor space of homes within 800 m of stations in 12 big British cities and compares it with France and Japan. It gives results by city. We did not find its figures for single stations.
 - [Curtography](https://curtography.uk/2026/06/27/a-propensity-for-density-part-1/) by Russell Curtis maps homes per hectare in London's suburbs on a grid of 250 m, and looks at the land near stations.
+- [Housing around Rural Stations](https://ruralstations.russellcurtis.co.uk/), also by Russell Curtis, looks at how many homes could be built near rural stations. This tool measures only what stands there.
 - [Livedin](https://livedin.co.uk/nppf-2026/stations) and [LandInsight](https://land.tech/blog/how-to-find-nppf-station-connectivity-sites-in-landinsight) (paid) show which stations may count under the policy. This tool leaves that question to them and to the council.
 - The [census maps of the ONS](https://www.ons.gov.uk/census/maps/) show people per square kilometre by census area, in 2021.
 
@@ -140,6 +147,8 @@ If you know of another open tool, please open an issue and we will link to it.
 - **Inside a small census area, homes are placed by the census of 2021 and by address points.** A new block of flats can have its address points before anyone can move in. Where many homes are new, the tool says so and the range is wider.
 - **Small places are outside the test.** The smallest group in it had 470 homes. At 197 of the 2,461 stations the circle has fewer, and the tool says so. At another 136 stations it has under 100 homes, and there the density says little.
 - **Developed land is a rule, not a fact.** The rule decides on which side of 35 a station falls at 164 stations. A school, a car park next to a shop or a works yard counts as developed. A wood with no building near does not.
+- **Some homes have no building on the map near them.** The map leaves out the smallest buildings and can lack new ones. Such homes are counted but add no developed land, so the density can read too high. At the middle station it is 0.6% of the homes. At 39 stations, Bayford among them, it is more than 10%, and there the tool gives the density without them too.
+- **Some places are two stations.** Newcastle's railway station and the Metro stop next to it have two names and are two entries. 28 of the 2,461 stations are within 150 m of another one. With one of each kept, the share below 35 is still 76%.
 - **A street block goes to the middle of the streets around it**, so its figure is lower than that of a building plot. Dead-end streets do not divide a block. So a whole estate of them can be one block. Blocks with fewer than 5 homes get no density.
 - **800 m is a straight line** from the station's point on the map. A river or a railway can make the walk much longer.
 - **England only.** Near Wales and the coast part of a circle is outside England. Homes there are not counted, and the tool says how much it is.

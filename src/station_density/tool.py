@@ -20,6 +20,8 @@ FEW_HOMES = 100
 """With fewer homes in the circle than this, the tool says that the density of the circle says little."""
 MANY_NEW = 0.1
 """With a larger share of homes than this in postcodes newer than the census, the tool gives a warning."""
+MANY_BARE = 0.1
+"""With a larger share of homes than this at addresses with no mapped building near, the tool gives a warning."""
 NOT_A_BREACH = (
     f"National policy L3 asks a new scheme near a well-connected station for at least {MINIMUM} homes per hectare, or {MINIMUM_FREQUENT} where the service is frequent. It is measured on the net developable area of that scheme. This tool measures what stands around the station now, which is another thing. "
     "So a low figure here is not a breach of the policy."
@@ -28,6 +30,9 @@ NOT_SAID = "It does not say whether the station counts as well-connected, how ma
 SETTLEMENT = "Paragraph 2a of the same policy asks schemes in settlements to help raise the density of the area, unless there is a clear reason not to. The figures here are a starting point for that."
 LAND_RULE = f"Developed land is all land within {REACH} m of a building, less open water, parks, playing fields, golf courses, allotments and cemeteries. It still has streets, gardens, shops, schools and works in it"
 RANGE = f"The range takes in the error of the count of homes, and developed land drawn at {TIGHT} m or {LOOSE} m from a building instead of {REACH} m"
+BLOCK_UNTESTED = "The count of homes in a street block could not be tested. The width of its range is borrowed from a rougher method, which shares homes by address points"
+PLAIN_SUM = "A plain sum does as well in this test: the households of 2021 in each census area, plus one home for each address point in a newer postcode"
+CUTS = "But a circle cuts through census areas, and the test never asked for a part of one. The tool places homes inside an area by the census count of each postcode, and no test here shows how well that works"
 CIRCLE = "The circle is a straight line of 800 m from the station's point on the map, not a walk along streets"
 DATE = "Homes on the council tax list of 31 March 2026, placed with the census of March 2021 and the address list of December 2026"
 KINDS = {"London": "London", "other towns and cities": "other towns and cities", "rural": "rural places"}
@@ -124,9 +129,20 @@ def _dense(homes: float, new: float, dev: float, tight: float, loose: float, wid
     low, high = max(0.0, homes - half), homes + half
     out = {"homes": round(homes), "homes_range": [round(low), round(high)], "developed_hectares": round(dev, 1), "developed_hectares_range": [round(tight, 1), round(loose, 1)]}
     if dev >= SMALLEST_BLOCK:
-        out["homes_per_hectare"] = round(homes / dev, 1)
-        out["range"] = [round(low / max(loose, dev), 1), round(high / max(min(tight, dev), 0.01), 1)]
+        out["homes_per_hectare"] = fine(homes / dev)
+        out["range"] = [fine(low / max(loose, dev)), fine(high / max(min(tight, dev), 0.01))]
     return out
+
+
+def fine(x: float) -> float:
+    """One decimal, or two under 0.1, so that a few homes on a lot of land do not become a nought."""
+    return round(x, 2 if 0 < x < 0.1 else 1)
+
+
+def span(r, name: str) -> list[float]:
+    """The lowest and highest of a figure of the street blocks when developed land is drawn at 15 m, 25 m and 40 m."""
+    v = [float(r[f"{name}{t}"]) for t in ("", "_tight", "_loose")]
+    return [min(v), max(v)]
 
 
 def _part(r, rings) -> dict:
@@ -143,6 +159,8 @@ def beside(value: float, low: float, high: float) -> str:
 
 def plain(x: float) -> str:
     """A density for people: one decimal under 10, whole numbers above."""
+    if 0 < x < 0.1:
+        return "under 0.1"
     return f"{x:.1f}" if 0 < round(x, 1) < 10 else f"{x:,.0f}"
 
 
@@ -166,7 +184,7 @@ def _tested(i: int) -> dict:
     out = {
         "tested_on": f"{g['rings']:,} groups of census areas around stations, in {g['councils']} councils held back from every choice. The method was told less than it is told here: only the homes of areas about five times as large",
         "middle_error_percent": round(g["middle"], 1), "worst_tenth_over_percent": round(g["worst_tenth"], 1), "in_this_kind_of_place_percent": round(k["middle"], 1),
-        "address_points_alone_percent": round(g["points"], 1), "census_of_2021_alone_percent": round(g["census"], 1), "counts_inside_the_range": round(g["inside"], 2), "land_and_blocks": "The test is of the count of homes. Nobody publishes a count of developed land or of homes by street block to compare with",
+        "plain_sum_percent": round(g["plain"], 1), "plain_sum": PLAIN_SUM, "what_the_test_leaves_out": CUTS, "address_points_alone_percent": round(g["points"], 1), "census_of_2021_alone_percent": round(g["census"], 1), "counts_inside_the_range": round(g["inside"], 2), "land_and_blocks": "The test is of the count of homes. Nobody publishes a count of developed land or of homes by street block to compare with",
     }
     areas = int(r.test_areas)
     out["here"] = {"said": int(r.test_said), "count": int(r.test_count), "note": f"For the {'census area' if areas == 1 else f'{areas} census areas'} nearest this station, when the method was told only the homes of the larger areas around them. This is not the count of the circle." + {"choosing": " This council was used to choose the method.", "both": " These areas are in councils on both sides of the test, so they are not in the score.", "test": ""}[r.test_half]}
@@ -188,6 +206,9 @@ def _read_this(i: int, whole: float) -> list[str]:
         out.append(f"{r.outside:.0%} of the circle is outside the outline of England: sea, tidal river or, at the border, Wales or Scotland. Homes there are not counted, and the figure for the whole circle is lower for it.")
     if homes >= FEW_HOMES and new / homes > MANY_NEW:
         out.append(f"About {new / homes:.0%} of the homes are in postcodes newer than the census of 2021. Their number is less certain, because address points can be there before the homes are. The range is wider for it.")
+    dev = r.dev_400 + r.dev_800
+    if homes >= FEW_HOMES and r.bare / homes > MANY_BARE and dev >= SMALLEST_BLOCK:
+        out.append(f"About {r.bare / homes:.0%} of the homes are at addresses with no building on the map within {REACH} m. The map leaves out the smallest buildings and can lack new ones. These homes are counted but add no developed land, so the density can read too high. Without them it would be {plain(fine((homes - r.bare) / dev))} homes per hectare of developed land.")
     water = (r.water_400 + r.water_800) / circle_hectares(RINGS[1])
     if water > r.outside + 0.05:
         out.append(f"{water:.0%} of the circle is open water. It is in the whole circle, not in developed land.")
@@ -203,7 +224,7 @@ def _around(i: int) -> dict:
     r = tables.stations().loc[i]
     every, area = _part(r, ("400", "800")), circle_hectares(RINGS[1])
     out = {"place": _place(i), "date": DATE}
-    out["whole_circle"] = {"homes": every["homes"], "homes_range": every["homes_range"], "hectares": round(area, 1), "homes_per_hectare": round(every["homes"] / area, 1), "range": [round(x / area, 1) for x in every["homes_range"]], "note": "All land, with fields, water, railways and parks. " + CIRCLE}
+    out["whole_circle"] = {"homes": every["homes"], "homes_range": every["homes_range"], "hectares": round(area, 1), "homes_per_hectare": fine(every["homes"] / area), "range": [fine(x / area) for x in every["homes_range"]], "note": "All land, with fields, water, railways and parks. " + CIRCLE}
     out["developed_land"] = {**every, "note": LAND_RULE + ". " + RANGE}
     if "homes_per_hectare" in every:
         out["developed_land"]["beside_35_and_45"] = beside(every["homes_per_hectare"], *every["range"])
@@ -211,8 +232,8 @@ def _around(i: int) -> dict:
     out["rings"] = {"up to 400 m": _part(r, ("400",)), "400 m to 800 m": _part(r, ("800",))}
     if r.blocks and np.isfinite(r.middle):
         out["street_blocks"] = {
-            "blocks_with_homes": int(r.blocks), "middle_home_stands_at": float(r.middle), "middle_home_range": [float(r.middle_loose), float(r.middle_tight)], "half_of_homes_between": [float(r.lower_quarter), float(r.upper_quarter)],
-            **{f"homes_in_blocks_below_{x}": {"share": float(r[f"below_{x}"]), "range": sorted([float(r[f"below_{x}_tight"]), float(r[f"below_{x}_loose"])])} for x in (MINIMUM, MINIMUM_FREQUENT)},
+            "blocks_with_homes": int(r.blocks), "middle_home_stands_at": float(r.middle), "middle_home_range": span(r, "middle"), "half_of_homes_between": [float(r.lower_quarter), float(r.upper_quarter)],
+            **{f"homes_in_blocks_below_{x}": {"share": float(r[f"below_{x}"]), "range": span(r, f"below_{x}")} for x in (MINIMUM, MINIMUM_FREQUENT)},
             "note": f"A street block is the land enclosed by streets, railways or water, up to the middle of the street. Dead-end streets do not divide it. Its density is its homes on its developed land. Half of the homes in the circle stand in blocks less dense than the middle one. The ranges here come from developed land at {TIGHT} m and {LOOSE} m only",
         }
     out["read_this"] = [*_read_this(i, area), NOT_A_BREACH, SETTLEMENT, NOT_SAID]
@@ -247,9 +268,9 @@ def at(where: str) -> dict:
     out["stations_within_800_m"] = []
     for s in near.index:
         a = _part(v.loc[s], ("400", "800"))
-        out["stations_within_800_m"].append({"station": v.label[s], "metres": int(round(d[s], -1)), "homes_per_hectare_whole_circle": round(a["homes"] / circle_hectares(RINGS[1]), 1), "homes_per_hectare_developed_land": a.get("homes_per_hectare"), "range": a.get("range")})
+        out["stations_within_800_m"].append({"station": v.label[s], "metres": int(round(d[s], -1)), "homes_per_hectare_whole_circle": fine(a["homes"] / circle_hectares(RINGS[1])), "homes_per_hectare_developed_land": a.get("homes_per_hectare"), "range": a.get("range")})
     out["read_this"] = [NOT_A_BREACH, SETTLEMENT, NOT_SAID]
-    out["block_note"] = f"A street block goes up to the middle of the streets around it. Dead-end streets do not divide it. {LAND_RULE}. {RANGE}. In a test on whole postcodes, told only the homes of a census area of about 125 homes, {tables.how_good()['block_inside']:.0%} of the counts of 2021 fell inside the range. New homes in a block could not be tested"
+    out["block_note"] = f"A street block goes up to the middle of the streets around it. Dead-end streets do not divide it. {LAND_RULE}. {RANGE}. {BLOCK_UNTESTED}"
     return out
 
 
@@ -264,8 +285,13 @@ def ranking(area: str = "England") -> pd.DataFrame:
     for i in v.index[hit]:
         r, a = v.loc[i], _part(v.loc[i], ("400", "800"))
         lo, hi = a.get("range", [None, None])
-        rows.append({"station": r["name"], "networks": r.networks, "council": r.council, "region": r.region, "homes_within_800_m": a["homes"], "homes_low": a["homes_range"][0], "homes_high": a["homes_range"][1], "whole_circle_per_hectare": round(a["homes"] / circle_hectares(RINGS[1]), 1),
-                     "developed_hectares": a["developed_hectares"], "developed_land_per_hectare": a.get("homes_per_hectare"), "developed_low": lo, "developed_high": hi, "middle_home_block_per_hectare": r.middle if r.blocks else None, "share_of_homes_in_blocks_below_35": r.below_35 if r.blocks else None, "share_of_homes_in_blocks_below_45": r.below_45 if r.blocks else None,
+        homes, some = r.homes_400 + r.homes_800, bool(r.blocks)
+        blocks = {}
+        for name, column in (("middle", "middle_home_block_per_hectare"), (f"below_{MINIMUM}", f"share_of_homes_in_blocks_below_{MINIMUM}"), (f"below_{MINIMUM_FREQUENT}", f"share_of_homes_in_blocks_below_{MINIMUM_FREQUENT}")):
+            low, high = span(r, name) if some else (None, None)
+            blocks |= {column: float(r[name]) if some else None, f"{column}_low": low, f"{column}_high": high}
+        rows.append({"station": r["name"], "networks": r.networks, "council": r.council, "region": r.region, "homes_within_800_m": a["homes"], "homes_low": a["homes_range"][0], "homes_high": a["homes_range"][1], "whole_circle_per_hectare": fine(a["homes"] / circle_hectares(RINGS[1])),
+                     "developed_hectares": a["developed_hectares"], "developed_land_per_hectare": a.get("homes_per_hectare"), "developed_low": lo, "developed_high": hi, **blocks, "share_of_homes_with_no_mapped_building": round(float(r.bare / homes), 3) if homes > 0 else None,
                      "few_homes": "under 100 homes, the density says little" if a["homes"] < FEW_HOMES else ""})
     d = pd.DataFrame(rows).sort_values(["developed_land_per_hectare", "station", "council", "networks"], na_position="last", kind="stable").reset_index(drop=True)
     return d.assign(date=DATE, developed_land_rule=LAND_RULE, caution=CAUTION)
@@ -284,7 +310,7 @@ def shapes(station: str) -> dict:
         a = block(j, b)
         lo, hi = a.get("range", [None, None])
         out.append({"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[round(x, 6), round(y, 6)] for x, y in zip(lon, lat)]]},
-                    "properties": {"homes": a["homes"], "developed_hectares": a["developed_hectares"], "homes_per_hectare": a.get("homes_per_hectare"), "low": lo, "high": hi, "note": a.get("note", ""), "date": DATE, "caution": CAUTION}})
+                    "properties": {"homes": a["homes"], "developed_hectares": a["developed_hectares"], "homes_per_hectare": a.get("homes_per_hectare"), "low": lo, "high": hi, "note": a.get("note", ""), "date": DATE, "caution": f"{BLOCK_UNTESTED}. {CAUTION}"}})
     return {"type": "FeatureCollection", "name": f"street blocks around {tables.stations().label[i]}", "features": out}
 
 

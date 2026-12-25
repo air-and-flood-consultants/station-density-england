@@ -53,7 +53,13 @@ def test_the_range_grows_with_new_homes():
 def test_the_words_beside_35_and_45():
     assert tool.beside(30, 20, 34.9) == "below 35" and tool.beside(30, 20, 35) == "below 35, but the range crosses 35"
     assert tool.beside(35, 35, 44) == "between 35 and 45" and tool.beside(50, 30, 60) == "45 or more, but the range crosses 35 and 45"
-    assert [tool.plain(x) for x in (0, 0.4, 9.9, 10.0, 34.6, 1234)] == ["0", "0.4", "9.9", "10", "35", "1,234"]
+    assert [tool.plain(x) for x in (0, 0.05, 0.4, 9.9, 10.0, 34.6, 1234)] == ["0", "under 0.1", "0.4", "9.9", "10", "35", "1,234"]
+    assert [tool.fine(x) for x in (0.0, 0.0497, 0.14, 34.56)] == [0, 0.05, 0.1, 34.6]
+
+
+def test_a_few_homes_on_a_lot_of_land_are_not_a_nought(capsys):
+    assert 0 < around("Dent")["whole_circle"]["homes_per_hectare"] < 0.1
+    assert cli.main(["around", "Dent"]) == 0 and "under 0.1" in capsys.readouterr().out
 
 
 # the tables ----------------------------------------------------------------------------------------------------------------------------------------------
@@ -138,6 +144,17 @@ def test_an_ordinary_answer(bayford):
     assert s["homes_in_blocks_below_35"]["share"] <= s["homes_in_blocks_below_45"]["share"]
 
 
+def test_no_answer_claims_a_test_that_was_not_made(capsys):
+    a = at("KT6 4PE")
+    assert "count of homes in a street block could not be tested" in a["block_note"] and "of the counts" not in a["block_note"]
+    assert all("could not be tested" in x["properties"]["caution"] for x in shapes("Bayford")["features"])
+    g = around("Surbiton")["how_good"]
+    assert "plain sum does as well" in g["plain_sum"] and "never asked for a part of one" in g["what_the_test_leaves_out"]
+    assert cli.main(["around", "Surbiton"]) == 0
+    out = capsys.readouterr().out
+    assert g["plain_sum"] in out and g["what_the_test_leaves_out"] in out
+
+
 def test_every_answer_says_what_the_policy_measures(bayford):
     for a in (bayford, around("Surbiton"), at("KT6 4PE")):
         text = " ".join(a["read_this"])
@@ -187,6 +204,7 @@ def test_warnings_where_they_belong():
     assert "fewer homes than any group in the test" in say(find("Bayford")) and "fewer homes than" not in say(find("Surbiton"))
     assert "newer than the census" in say((young / homes.clip(lower=1)).where(homes > 1000).idxmax())
     assert "outside the outline of England" in say(v.outside.idxmax())
+    assert "no building on the map" in say(find("Dagenham Dock")) and "no building on the map" not in say(find("Surbiton"))
     quiet = v.index[(homes > 1000) & (young / homes < 0.05) & (v.outside == 0) & (v.water_400 + v.water_800 < 5)][0]
     assert say(quiet) == ""
 
@@ -197,8 +215,23 @@ def test_every_station_has_an_answer():
         a = tool._around(int(i))
         d = a["developed_land"]
         assert d["homes"] >= 0 and ("homes_per_hectare" in d) == (v.dev_400[i] + v.dev_800[i] >= model.SMALLEST_BLOCK)
+        if "street_blocks" in a:
+            s = a["street_blocks"]
+            for value, (low, high) in ((s["middle_home_stands_at"], s["middle_home_range"]), *((s[f"homes_in_blocks_below_{x}"]["share"], s[f"homes_in_blocks_below_{x}"]["range"]) for x in (35, 45))):
+                assert low <= value <= high, v.label[i]
         json.dumps(a, allow_nan=False)  # fails on a number that is not one
         assert not {"nan", "None"} & set(" ".join(a["read_this"]).split()), v.label[i]
+
+
+def test_the_side_by_side_table_has_the_range_of_every_share():
+    d = ranking()
+    some = d[d.middle_home_block_per_hectare.notna()]
+    for k in ("middle_home_block_per_hectare", "share_of_homes_in_blocks_below_35", "share_of_homes_in_blocks_below_45"):
+        assert (some[f"{k}_low"] <= some[k]).all() and (some[k] <= some[f"{k}_high"]).all()
+    r = ranking("Wokingham").set_index("station").loc["Reading Green Park"]
+    s = around("Reading Green Park")["street_blocks"]["homes_in_blocks_below_35"]
+    assert [r.share_of_homes_in_blocks_below_35_low, r.share_of_homes_in_blocks_below_35_high] == s["range"] and s["range"][1] - s["range"][0] > 0.4
+    assert d.share_of_homes_with_no_mapped_building.dropna().between(0, 1).all()
 
 
 def test_the_side_by_side_table():

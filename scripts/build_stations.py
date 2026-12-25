@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from evaluate import NEW  # noqa: E402
 from methods import CENSUS, homes_in_postcode, shared  # noqa: E402
-from station_density.model import CELL, LOOSE, REACH, SMALLEST_BLOCK, TIGHT, developed, street_blocks  # noqa: E402
+from station_density.model import CELL, LOOSE, REACH, SMALLEST_BLOCK, TIGHT, developed, distance_to, street_blocks  # noqa: E402
 
 HALF = 1200
 """Half the side of the window around a station, in metres. Blocks are cut at a circle of this radius, because the map and the address points were read up to 1,300 m from each station."""
@@ -63,6 +63,10 @@ def station(job) -> tuple[dict, pd.DataFrame]:
         for k in RULES:
             row[f"{k}_{name}"] = dev[k][ring].sum() * CELL * CELL / 1e4
         row[f"water_{name}"] = paint(land["water"])[ring].sum() * CELL * CELL / 1e4
+    # homes at an address with no mapped building near it: they are counted, but they add no developed land
+    c = dist <= 800
+    at = (((n + HALF) - pts["n"][c]) // CELL).astype(int), ((pts["e"][c] - (e - HALF)) // CELL).astype(int)
+    row["bare"] = h[c][distance_to(building)[at] > REACH].sum()
     for reach in (780, 820):  # how much the answer moves if the station's point is a little off
         row[f"homes_within_{reach}"] = h[dist <= reach].sum()
     # how much of the homes comes from LSOAs that the circle cuts through

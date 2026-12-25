@@ -57,19 +57,19 @@ def main():
     usual = {k: {"stations": u["stations"], "middle": tool.plain(u["middle"]), "half_between": [tool.plain(x) for x in u["half_between"]]} for k, u in usual.items()}
     stations = [
         {"name": r["name"], "also": r.also, "label": r.label, "networks": r.networks, "council": r.council, "kind": r.kind, "e": int(r.e), "n": int(r.n), "lat": r.lat, "lon": r.lon, "outside": clean(r.outside), "turn": turn[i],
-         "rings": [[clean(r[f"{k}_{q}"]) for k in ("homes", "young", "dev", "tight", "loose", "water")] for q in ("400", "800")], "blocks": int(r.blocks), "mid": [clean(r[k]) for k in ("middle", "middle_tight", "middle_loose")],
+         "rings": [[clean(r[f"{k}_{q}"]) for k in ("homes", "young", "dev", "tight", "loose", "water")] for q in ("400", "800")], "bare": clean(r.bare), "blocks": int(r.blocks), "mid": [clean(r[k]) for k in ("middle", "middle_tight", "middle_loose")],
          "below": [clean(r[f"below_{x}{t}"]) for x in (35, 45) for t in ("", "_tight", "_loose")], "test": [int(r.test_said), int(r.test_count), int(r.test_areas)]}
         for i, r in v.iterrows()
     ]
     block, sizes = pack()
     js = (ROOT / "scripts/page.js").read_text(encoding="utf-8")
-    words = {"breach": tool.NOT_A_BREACH, "settlement": tool.SETTLEMENT, "not_said": tool.NOT_SAID, "land": tool.LAND_RULE, "range": tool.RANGE, "circle": tool.CIRCLE, "date": tool.DATE, "caution": tool.CAUTION, "small": tool.small(), "kinds": tool.KINDS}
-    for key, value in {"ramp": SEQUENTIAL, "area": circle_hectares(800), "words": words, "fewest": FEWEST, "smallest": SMALLEST_BLOCK, "few": tool.FEW_HOMES, "many_new": tool.MANY_NEW}.items():
+    words = {"breach": tool.NOT_A_BREACH, "settlement": tool.SETTLEMENT, "not_said": tool.NOT_SAID, "land": tool.LAND_RULE, "range": tool.RANGE, "circle": tool.CIRCLE, "date": tool.DATE, "caution": tool.CAUTION, "small": tool.small(), "blocks": tool.BLOCK_UNTESTED, "plain_sum": tool.PLAIN_SUM, "cuts": tool.CUTS, "kinds": tool.KINDS}
+    for key, value in {"ramp": SEQUENTIAL, "area": circle_hectares(800), "words": words, "fewest": FEWEST, "smallest": SMALLEST_BLOCK, "few": tool.FEW_HOMES, "many_new": tool.MANY_NEW, "many_bare": tool.MANY_BARE}.items():
         js = js.replace(f"%%{key}%%", json.dumps(value, ensure_ascii=False))
 
     t, now = m["test_half"], m["stations_now"]
     way, every = t["methods"], now["all"]
-    names = {"area": "Shared by area of land", "points": "Shared by address points", "trees": "Machine learning without the census by postcode", "census": "Shared by households of 2021", "tool_trees": "This tool, new postcodes by machine learning", "tool": "This tool"}
+    names = {"area": "Shared by area of land", "points": "Shared by address points", "trees": "Machine learning", "census": "Households of 2021 alone", "tool_trees": "Tool and machine learning", "tool": "This tool", "plain": "Plain sum"}
     order = sorted(names, key=lambda k: -way[k]["middle"])
     councils = "".join(f'<option value="{html.escape(c)}">{html.escape(c)}</option>' for c in sorted(v.council.unique()))
     kinds = now["by_kind"]
@@ -81,22 +81,22 @@ def main():
         '<label>Station: <select id="station" style="width:260px"></select></label></div><div id="found" role="status" style="margin:0 0 12px"></div>'
         '<div class="lede pick"><label>Colour of the dots: <select id="layer"><option value="land">homes per hectare of developed land</option><option value="whole">homes per hectare of all land in the circle</option><option value="middle">homes per hectare in the block of the middle home</option></select></label></div><p hidden>',
         tiles=[
-            (f"{every['developed_land']['0.5']:.0f} per hectare", f"homes on developed land within 800 m of the middle station in England. On all land in the circle it is {every['whole_circle']['0.5']:.0f}"),
+            (f"{every['developed_land']['0.5']:.0f} per hectare", f"homes on developed land within 800 m, at the middle one of the {every['stations']:,} stations in England with 100 homes or more near them. On all land in the circle it is {every['whole_circle']['0.5']:.0f}"),
             (f"{every['developed_below_35']:.0%} of stations", f"with 100 homes or more near them have fewer than 35 per hectare of developed land now: {kinds['London']['developed_below_35']:.0%} in London, {kinds['other towns and cities']['developed_below_35']:.0%} in other towns and cities, {kinds['rural']['developed_below_35']:.0%} in rural places"),
-            (f"{way['tool']['middle']:.1f}% out", f"is the middle error of the count of homes, in {t['councils']} councils held back from every choice. Address points alone: {way['points']['middle']:.1f}%. The census of 2021 alone: {way['census']['middle']:.1f}%"),
+            (f"{way['tool']['middle']:.1f}% out", f"is the middle error of the count of homes, in {t['councils']} councils held back from every choice. A plain sum of census and address counts does as well: {way['plain']['middle']:.1f}%. Address points alone: {way['points']['middle']:.1f}%. The census of 2021 alone: {way['census']['middle']:.1f}%"),
         ],
         data={"stations": stations, "usual": usual, "good": tables.how_good(), "sizes": sizes, "pack": block},
         map_js=js,
         legend_html='<div class="legend" id="key"></div><p class="lede" id="note" style="margin-top:8px"></p>',
         body='<h2>Your station</h2><div class="bars" id="answer"><p id="where" style="margin:0 0 10px"></p><div id="result" role="status"></div></div>'
-        '<h2>Stations side by side</h2><div id="side"></div><button type="button" id="save" hidden>Save this table as a spreadsheet</button><p class="lede" style="margin-top:10px">Homes per hectare within 800 m, least dense developed land first. Tap a station to open it.</p>'
+        '<h2>Stations side by side</h2><div id="side"></div><button type="button" id="save" hidden>Save this table as a spreadsheet</button><p class="lede" style="margin-top:10px">Homes per hectare within 800 m, least dense developed land first. In brackets behind the last share: the lowest and highest when developed land is drawn at 15 m and 40 m from a building instead of 25 m. No brackets means that it stays the same to the nearest per cent. Tap a station to open it.</p>'
         f"<h2>How do stations differ?</h2><p class=\"lede\">Homes per hectare of developed land within 800 m now. Half of the stations are between the two middle columns. The {now['under_100_homes']} stations with fewer than 100 homes around them are left out. If developed land is drawn at 15 m or 40 m from a building instead of 25 m, the share of all stations below 35 is {every['developed_below_35_tight']:.0%} or {every['developed_below_35_loose']:.0%}.</p>"
         + table(["Stations in", "Number", "Lower quarter", "Middle", "Upper quarter", "Below 35", "Below 45"], [[tool.KINDS.get(k, k)[0].upper() + tool.KINDS.get(k, k)[1:], f"{d['stations']:,}", *(tool.plain(d["developed_land"][q]) for q in ("0.25", "0.5", "0.75")), f"{d['developed_below_35']:.0%}", f"{d['developed_below_45']:.0%}"] for k, d in (*kinds.items(), ("all of England", every))])
-        + f"<h2>How far out is each method?</h2><p class=\"lede\">Middle error of the count of homes, in per cent, for {t['rings']:,} groups of census areas around stations in {t['councils']} councils. Every method was told only the homes of areas about five times as large as those it had to say. Shorter is better.</p>"
-        + bars([(names[k], way[k]["middle"], k != "tool") for k in order], top=max(way[k]["middle"] for k in order), fmt="{:.1f}")
-        + "<h2>Where is it less certain?</h2><p class=\"lede\">Middle error in per cent, and how often the count fell inside the range, built to hold 80%. The part of the range for new homes was added after the first test, because the first range held too few counts where many homes were new.</p>"
-        + table(["Groups around stations", "Number", "This tool", "Census of 2021", "Address points", "Inside the range"],
-                [[k, f"{d['rings']:,}", f"{d['tool']['middle']:.1f}", f"{d['census']['middle']:.1f}", f"{d['points']['middle']:.1f}", f"{d['inside']:.0%}"] for k, d in ((*((k[0].upper() + k[1:], d) for k, d in m["by_kind"].items()), *((f"{k} census area{'' if k == '1' else 's'}", d) for k, d in m["by_areas"].items()), ("The quarter where homes grew most since 2021", m["fastest_growing_quarter"]), ("The other three quarters", m["the_other_three_quarters"])))]),
+        + f"<h2>How far out is each method?</h2><p class=\"lede\">Middle error of the count of homes, in per cent, for {t['rings']:,} groups of census areas around stations in {t['councils']} councils. Every method was told only the homes of areas about five times as large as those it had to say. <b>A plain sum does as well as this tool</b>: the households of 2021, plus one home for each address point in a newer postcode.</p>"
+        + bars([(names[k], way[k]["middle"], k != "tool") for k in order], top=max(way[k]["middle"] for k in order), fmt="{:.2f}")
+        + "<h2>Where is it less certain?</h2><p class=\"lede\">The tool also uses the census count of each postcode, to place homes inside an area that a circle or a street cuts. The test cannot show how well it does that.</p><p class=\"lede\">Middle error in per cent, and how often the count fell inside the range, built to hold 80%. The part of the range for new homes was added after the first test, because the first range held too few counts where many homes were new.</p>"
+        + table(["Groups around stations", "Number", "This tool", "Plain sum", "Census of 2021", "Address points", "Inside the range"],
+                [[k, f"{d['rings']:,}", f"{d['tool']['middle']:.1f}", f"{d['plain']['middle']:.1f}", f"{d['census']['middle']:.1f}", f"{d['points']['middle']:.1f}", f"{d['inside']:.0%}"] for k, d in ((*((k[0].upper() + k[1:], d) for k, d in m["by_kind"].items()), *((f"{k} census area{'' if k == '1' else 's'}", d) for k, d in m["by_areas"].items()), ("The quarter where homes grew most since 2021", m["fastest_growing_quarter"]), ("The other three quarters", m["the_other_three_quarters"])))]),
         footer=f"Homes standing on 31 March 2026, within a straight line of 800 m. {tool.LAND_RULE}. {tool.NOT_SAID} Contains OS data &copy; Crown copyright and database right 2026. Contains Royal Mail data &copy; Royal Mail copyright and database right 2026. "
         "Source: Office for National Statistics, Valuation Office Agency and Department for Transport, licensed under the Open Government Licence v3.0. Built by Air &amp; Flood Consultants. Code: Apache 2.0.",
         centre=(52.9, -1.6),

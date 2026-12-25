@@ -52,8 +52,8 @@ def _around(a):
         print(f"  {x}")
     print(f"  {a['developed_land']['note']}.\n  {a['whole_circle']['note']}.")
     g = a["how_good"]
-    print(f"\nHow good is this? Tested on {g['tested_on']}.")
-    print(f"  Half of its counts of homes were within {g['middle_error_percent']}%, one in ten was more than {g['worst_tenth_over_percent']}% out. In this kind of place the middle error was {g['in_this_kind_of_place_percent']}%. Address points alone: {g['address_points_alone_percent']}%. The census of 2021 alone: {g['census_of_2021_alone_percent']}%.")
+    print(f"\nHow good is this? Tested on {g['tested_on']}. {g['what_the_test_leaves_out']}.")
+    print(f"  Half of its counts of homes were within {g['middle_error_percent']}%, one in ten was more than {g['worst_tenth_over_percent']}% out. In this kind of place the middle error was {g['in_this_kind_of_place_percent']}%.\n  {g['plain_sum']}. Over all places it was {g['plain_sum_percent']}% out, this tool {g['middle_error_percent']}%. Address points alone: {g['address_points_alone_percent']}%. The census of 2021 alone: {g['census_of_2021_alone_percent']}%.")
     print(f"  The range held {g['counts_inside_the_range']:.0%} of the counts. {g['land_and_blocks']}.")
     print(f"  Here it said {g['here']['said']:,} homes and the count was {g['here']['count']:,}. {g['here']['note']}")
 
