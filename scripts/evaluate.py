@@ -180,6 +180,16 @@ def main():
         "fastest_growing_quarter": {"homes_for_each_household_of_2021_at_least": float(fast), **part(d[d.rise >= fast])}, "the_other_three_quarters": part(d[d.rise < fast]),
         "postcodes_test_half": postcodes(~in_choosing, w_block), "widths": {"ring": w_ring, "first_ring": w_first, "block": [*w_block[:2], w_ring[2]]},  # new homes in a block: the part found for circles, not tested for blocks
     }
+    # the same score with the councils divided in other ways: the widths are found again on each choosing part
+    one, lads, other = every.drop_duplicates("same"), [set(a.lad.iloc[list(k)]) for k in every.drop_duplicates("same").same], []
+    for seed in range(1, 21):
+        c2 = halves(a.lad, seed)
+        side = np.array([1 if x <= c2 else 0 if x.isdisjoint(c2) else -1 for x in lads])
+        c1, d1 = one[side == 1], one[side == 0]
+        w = fit_widths(c1.tool.to_numpy(), c1["count"].to_numpy(), c1.new.to_numpy())
+        other.append({**{m: score(d1[m], d1["count"])["middle"] for m in methods}, "inside": float(inside(d1.tool, d1["count"], w, d1.new).mean())})
+    out["other_divisions"] = {"count": len(other), **{k: {"lowest": min(x[k] for x in other), "highest": max(x[k] for x in other)} for k in other[0]}, "tool_better_than_census": sum(x["tool"] < x["census"] for x in other), "tool_better_than_points": sum(x["tool"] < x["points"] for x in other)}
+    print(json.dumps(out["other_divisions"]))
     (ROOT / "results").mkdir(exist_ok=True)
     f = ROOT / "results/metrics.json"
     before = json.loads(f.read_text()) if f.exists() else {}

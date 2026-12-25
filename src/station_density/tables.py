@@ -23,7 +23,7 @@ def folder() -> Path:
 @lru_cache(maxsize=1)
 def stations() -> pd.DataFrame:
     """Every railway, Underground, tram and light rail station in England with regular services in December 2026."""
-    return pd.read_csv(folder() / "stations.csv.gz")
+    return pd.read_csv(folder() / "stations.csv.gz").fillna({"also": ""})
 
 
 @lru_cache(maxsize=1)

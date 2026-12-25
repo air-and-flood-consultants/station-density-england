@@ -8,15 +8,24 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .tool import CannotAnswer, around, at, ranking, shapes
+from .tool import CannotAnswer, around, at, plain, ranking, shapes
 
 
-def _span(v, unit="") -> str:
-    return f"{v[0]:,.0f} to {v[1]:,.0f}{unit}"
+def _span(v) -> str:
+    return f"{v[0]:,.0f} to {v[1]:,.0f}"
+
+
+def _dens(v) -> str:
+    return f"{plain(v[0])} to {plain(v[1])}"
+
+
+def _share(s) -> str:
+    lo, hi = (f"{x:.0%}" for x in s["range"])
+    return f"{s['share']:.0%}" + (f" ({lo} to {hi})" if lo != hi else "")
 
 
 def _row(name, a) -> str:
-    d = f"{a['homes_per_hectare']:>10.0f}{_span(a['range']):>14}" if "homes_per_hectare" in a else f"{'no land':>10}{'':>14}"
+    d = f"{plain(a['homes_per_hectare']):>10}{_dens(a['range']):>14}" if "homes_per_hectare" in a else f"{'no land':>10}{'':>14}"
     return f"  {name:<30}{a['homes']:>8,}{_span(a['homes_range']):>18}{a.get('developed_hectares', a.get('hectares')):>10.0f}{d}"
 
 
@@ -30,12 +39,14 @@ def _around(a):
     for k, v in a["rings"].items():
         print(_row(f"  {k}", v))
     if "beside_35_and_45" in a["developed_land"]:
-        print(f"\nDeveloped land around this station holds {a['developed_land']['homes_per_hectare']:.0f} homes per hectare: {a['developed_land']['beside_35_and_45']}.")
+        print(f"\nDeveloped land around this station holds {plain(a['developed_land']['homes_per_hectare'])} homes per hectare: {a['developed_land']['beside_35_and_45']}.")
+    u = a["stations_in_the_same_kind_of_place"]
+    print(f"Among the {u['stations']:,} stations in {u['kind']} with 100 homes or more, the middle one holds {plain(u['middle'])}, and half hold {_dens(u['half_between'])}.")
     s = a.get("street_blocks")
     if s:
         b, c = s["homes_in_blocks_below_35"], s["homes_in_blocks_below_45"]
-        print(f"Street blocks with homes: {s['blocks_with_homes']}. The middle home stands in a block of {s['middle_home_stands_at']:.0f} homes per hectare ({_span(s['middle_home_range'])}). Half of the homes are in blocks of {_span(s['half_of_homes_between'])}.")
-        print(f"In blocks below 35 homes per hectare: {b['share']:.0%} of the homes ({b['range'][0]:.0%} to {b['range'][1]:.0%}). Below 45: {c['share']:.0%} ({c['range'][0]:.0%} to {c['range'][1]:.0%}).")
+        print(f"Street blocks with homes: {s['blocks_with_homes']}. The middle home stands in a block of {plain(s['middle_home_stands_at'])} homes per hectare ({_dens(s['middle_home_range'])}). Half of the homes are in blocks of {_dens(s['half_of_homes_between'])}.")
+        print(f"In blocks below 35 homes per hectare: {_share(b)} of the homes. Below 45: {_share(c)}.")
     print("\nRead this:")
     for x in a["read_this"]:
         print(f"  {x}")
@@ -53,13 +64,13 @@ def _at(a):
     if "note" in p:
         print(p["note"])
     if "homes_per_hectare" in b:
-        print(f"\nThe street block it is in: about {b['homes']:,} homes ({_span(b['homes_range'])}) on {b['developed_hectares']} hectares of developed land.\n{b['homes_per_hectare']:.0f} homes per hectare ({_span(b['range'])}): {b['beside_35_and_45']}.")
+        print(f"\nThe street block it is in: about {b['homes']:,} homes ({_span(b['homes_range'])}) on {b['developed_hectares']} hectares of developed land.\n{plain(b['homes_per_hectare'])} homes per hectare ({_dens(b['range'])}): {b['beside_35_and_45']}.")
     if "note" in b:
         print(("" if "homes_per_hectare" in b else "\n") + b["note"] + ".")
     print(f"\n  {'Stations within 800 m':<56}{'metres':>7}{'whole circle':>14}{'developed land':>16}{'range':>12}")
     for s in a["stations_within_800_m"]:
-        d = f"{s['homes_per_hectare_developed_land']:>16.0f}{_span(s['range']):>12}" if s["range"] else f"{'no land':>16}"
-        print(f"  {s['station']:<56}{s['metres']:>7}{s['homes_per_hectare_whole_circle']:>14.0f}{d}")
+        d = f"{plain(s['homes_per_hectare_developed_land']):>16}{_dens(s['range']):>12}" if s["range"] else f"{'no land':>16}"
+        print(f"  {s['station']:<56}{s['metres']:>7}{plain(s['homes_per_hectare_whole_circle']):>14}{d}")
     print("  In homes per hectare.\n\nRead this:")
     for x in (*a["read_this"], a["block_note"] + "."):
         print(f"  {x}")
@@ -70,8 +81,8 @@ def _list(d):
     print(f"  {'Station':<44}{'council':<30}{'homes':>8}{'whole circle':>14}{'developed land':>16}{'range':>12}")
     for r in d.itertuples():
         some = r.developed_land_per_hectare == r.developed_land_per_hectare and r.developed_land_per_hectare is not None
-        x = f"{r.developed_land_per_hectare:>16.0f}{_span([r.developed_low, r.developed_high]):>12}" if some else f"{'no land':>16}{'':>12}"
-        print(f"  {r.station[:42]:<44}{r.council[:28]:<30}{r.homes_within_800_m:>8,}{r.whole_circle_per_hectare:>14.0f}{x}" + ("  few homes" if r.few_homes else ""))
+        x = f"{plain(r.developed_land_per_hectare):>16}{_dens([r.developed_low, r.developed_high]):>12}" if some else f"{'no land':>16}{'':>12}"
+        print(f"  {r.station[:42]:<44}{r.council[:28]:<30}{r.homes_within_800_m:>8,}{plain(r.whole_circle_per_hectare):>14}{x}" + ("  few homes" if r.few_homes else ""))
     print(f"\n{d.caution[0]}\n{d.developed_land_rule[0]}.")
 
 

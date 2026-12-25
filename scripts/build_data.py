@@ -129,8 +129,8 @@ def main():
     r[share] = r[share].round(3)
     mid = ["middle", "middle_tight", "middle_loose", "lower_quarter", "upper_quarter"]
     r[mid] = r[mid].round(1)
-    r = r.sort_values("station")
-    r[["code", "name", "label", "networks", "council", "region", "kind", "e", "n", "lat", "lon", "outside", *ring, *mid, *share, "blocks", "test_said", "test_count", "test_areas", "test_half"]].to_csv(ROOT / "data/stations.csv.gz", index=False, compression={"method": "gzip", "mtime": 0})
+    r = r.sort_values("station").assign(also=lambda d: d.code.map(pd.read_parquet(raw / "stations.parquet").set_index("code").also))
+    r[["code", "name", "also", "label", "networks", "council", "region", "kind", "e", "n", "lat", "lon", "outside", *ring, *mid, *share, "blocks", "test_said", "test_count", "test_areas", "test_half"]].to_csv(ROOT / "data/stations.csv.gz", index=False, compression={"method": "gzip", "mtime": 0})
     save_blocks(b, len(r))
     save_postcodes(raw, r)
     england = geopandas.read_file(raw / "england.geojson").set_crs(27700, allow_override=True).geometry.iloc[0]

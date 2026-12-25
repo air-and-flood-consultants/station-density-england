@@ -55,7 +55,7 @@ def main():
     clean = lambda x: None if not np.isfinite(x) else int(x) if float(x).is_integer() else float(x)  # noqa: E731
     turn = turns(v)
     stations = [
-        {"name": r["name"], "label": r.label, "networks": r.networks, "council": r.council, "kind": r.kind, "e": int(r.e), "n": int(r.n), "lat": r.lat, "lon": r.lon, "outside": clean(r.outside), "turn": turn[i],
+        {"name": r["name"], "also": r.also, "label": r.label, "networks": r.networks, "council": r.council, "kind": r.kind, "e": int(r.e), "n": int(r.n), "lat": r.lat, "lon": r.lon, "outside": clean(r.outside), "turn": turn[i],
          "rings": [[clean(r[f"{k}_{q}"]) for k in ("homes", "young", "dev", "tight", "loose", "water")] for q in ("400", "800")], "blocks": int(r.blocks), "mid": [clean(r[k]) for k in ("middle", "middle_tight", "middle_loose")],
          "below": [clean(r[f"below_{x}{t}"]) for x in (35, 45) for t in ("", "_tight", "_loose")], "test": [int(r.test_said), int(r.test_count), int(r.test_areas)]}
         for i, r in v.iterrows()
@@ -84,7 +84,7 @@ def main():
             (f"{every['developed_below_35']:.0%} of stations", f"have fewer than 35 homes per hectare of developed land around them now: {kinds['London']['developed_below_35']:.0%} in London, {kinds['other towns and cities']['developed_below_35']:.0%} in other towns and cities, {kinds['rural']['developed_below_35']:.0%} in rural places"),
             (f"{way['tool']['middle']:.1f}% out", f"is the middle error of the count of homes, in {t['councils']} councils held back from every choice. Address points alone: {way['points']['middle']:.1f}%. The census of 2021 alone: {way['census']['middle']:.1f}%"),
         ],
-        data={"stations": stations, "good": tables.how_good(), "sizes": sizes, "pack": block},
+        data={"stations": stations, "usual": {k: tool.usual(k) for k in now["by_kind"]}, "good": tables.how_good(), "sizes": sizes, "pack": block},
         map_js=js,
         legend_html='<div class="legend" id="key"></div><p class="lede" id="note" style="margin-top:8px"></p>',
         body='<h2>Your station</h2><div class="bars" id="answer"><p id="where" style="margin:0 0 10px"></p><div id="result" role="status"></div></div>'

@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -39,6 +40,14 @@ class CannotAnswer(ValueError):
     """The question has no answer here. The message says why, in words for the reader."""
 
 
+class Several(CannotAnswer):
+    """More than one station fits the name."""
+
+    def __init__(self, message: str, labels: list[str]):
+        super().__init__(message)
+        self.labels = labels
+
+
 def _key(s: str) -> str:
     s = str(s).lower().replace("&", " and ").replace("saint ", "st ")
     s = re.sub(r"\b(railway|rail|train|underground|tube|tram|metro|dlr)?\s*(station|stop)\b", " ", s)
@@ -51,6 +60,7 @@ def _stations() -> pd.DataFrame:
         v["name_key"] = v["name"].map(_key)
         v["bare_key"] = v["name"].str.replace(r"\s*\([^()]*\)", "", regex=True).map(_key)
         v["full_key"] = v.label.map(_key)
+        v["also_key"] = v.also.map(lambda t: "|".join(_key(x) for x in t.split("; ") if x))
     return v
 
 
@@ -64,19 +74,19 @@ def find(name: str) -> int:
     want, v = _key(name), _stations()
     if not want:
         raise CannotAnswer('Give the name of a station in England, such as "Bayford" or "Surbiton".')
-    for hit in (v.full_key == want, v.name_key == want, v.bare_key == want):
+    for hit in (v.full_key == want, v.name_key == want, v.bare_key == want, v.also_key.map(lambda t: want in t.split("|"))):
         if hit.sum() == 1:
             return int(v.index[hit][0])
         if hit.sum() > 1:
-            raise CannotAnswer(f"{hit.sum()} stations are called that. Give one with its council: " + _listed(v[hit]))
+            raise Several(f"{hit.sum()} stations are called that. Give one with its council: " + _listed(v[hit]), list(v.label[hit]))
     words = want.split()
     has = lambda t, w: re.search(rf"\b{re.escape(w)}", t) is not None  # noqa: E731
-    for c in ("name_key", "full_key"):
-        hit = np.array([all(has(t, w) for w in words) for t in v[c]])
+    for c in ("name_key", "full_key", "also_key"):
+        hit = np.array([any(all(has(x, w) for w in words) for x in t.split("|")) for t in v[c]])
         if hit.sum() == 1:
             return int(v.index[hit][0])
         if hit.sum() > 1:
-            raise CannotAnswer(f"{hit.sum()} stations match {' '.join(str(name).split())}. Give one of them: " + _listed(v[hit]))
+            raise Several(f"{hit.sum()} stations match {' '.join(str(name).split())}. Give one of them: " + _listed(v[hit]), list(v.label[hit]))
     raise CannotAnswer(f"No station in England is called {' '.join(str(name).split())}. The list has railway, Underground, tram and light rail stations with regular services in December 2026. Heritage lines, and stations in Wales and Scotland, are not in it.")
 
 
@@ -130,6 +140,20 @@ def beside(value: float, low: float, high: float) -> str:
     return where + (f", but the range crosses {' and '.join(crossed)}" if crossed else "")
 
 
+def plain(x: float) -> str:
+    """A density for people: one decimal under 10, whole numbers above."""
+    return f"{x:.1f}" if 0 < x < 10 else f"{x:,.0f}"
+
+
+@lru_cache(maxsize=4)
+def usual(kind: str) -> dict:
+    """Developed-land density at the other stations in the same kind of place, those with fewer than 100 homes left out."""
+    v = tables.stations()
+    homes, dev = v.homes_400 + v.homes_800, v.dev_400 + v.dev_800
+    d = density(homes, dev)[((v.kind == kind) & (homes >= FEW_HOMES)).to_numpy()]
+    return {"stations": len(d), "middle": round(float(np.median(d)), 1), "half_between": [round(float(np.quantile(d, q)), 1) for q in (0.25, 0.75)], "note": "Homes per hectare of developed land within 800 m, stations with under 100 homes left out"}
+
+
 def _place(i: int) -> dict:
     r = tables.stations().loc[i]
     return {"station": r["name"], "networks": r.networks, "council": r.council, "region": r.region, "kind_of_place": r.kind, "latitude": float(r.lat), "longitude": float(r.lon)}
@@ -154,11 +178,11 @@ def _read_this(i: int, whole: float) -> list[str]:
     if homes < FEW_HOMES:
         out.append(f"Only about {homes:.0f} homes stand in this circle, so one farm or terrace changes the density. Look at the map rather than at the figure.")
     if r.outside > 0:
-        out.append(f"{r.outside:.0%} of the circle is outside England or in the sea. Homes there are not counted, and the figure for the whole circle is lower for it.")
+        out.append(f"{r.outside:.0%} of the circle is outside the outline of England: sea, tidal river or, at the border, Wales or Scotland. Homes there are not counted, and the figure for the whole circle is lower for it.")
     if homes >= FEW_HOMES and new / homes > MANY_NEW:
         out.append(f"About {new / homes:.0%} of the homes are in postcodes newer than the census of 2021. Their number is less certain, because address points can be there before the homes are. The range is wider for it.")
     water = (r.water_400 + r.water_800) / circle_hectares(RINGS[1])
-    if water > 0.05:
+    if water > r.outside + 0.05:
         out.append(f"{water:.0%} of the circle is open water. It is in the whole circle, not in developed land.")
     return out
 
@@ -176,6 +200,7 @@ def _around(i: int) -> dict:
     out["developed_land"] = {**every, "note": LAND_RULE + ". " + RANGE}
     if "homes_per_hectare" in every:
         out["developed_land"]["beside_35_and_45"] = beside(every["homes_per_hectare"], *every["range"])
+    out["stations_in_the_same_kind_of_place"] = {"kind": r.kind, **usual(r.kind)}
     out["rings"] = {"up to 400 m": _part(r, ("400",)), "400 m to 800 m": _part(r, ("800",))}
     if r.blocks and np.isfinite(r.middle):
         out["street_blocks"] = {
