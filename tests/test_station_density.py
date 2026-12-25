@@ -106,6 +106,18 @@ def test_a_point_in_a_block_is_found_again():
     assert tables.block_at(i, p.x, p.y) == j and tables.block_at(i, v.e[i] + 50_000, v.n[i]) is None
 
 
+def test_a_block_inside_another_one_wins():
+    shapely = pytest.importorskip("shapely")
+    i, seen = find("Bayford"), 0
+    lines = {j: shapely.Polygon(tables.outline(j)) for j in tables.blocks_of(i).index}
+    for j, a in lines.items():
+        p = a.representative_point()
+        inside = [k for k, b in lines.items() if b.contains(p)]
+        assert tables.block_at(i, p.x, p.y) == min(inside, key=lambda k: lines[k].area)
+        seen += len(inside) > 1
+    assert seen >= 1 and tables.size(np.array([[0.0, 0], [2, 0], [2, 3], [0, 3]])) == 6
+
+
 # the tool ------------------------------------------------------------------------------------------------------------------------------------------------
 
 

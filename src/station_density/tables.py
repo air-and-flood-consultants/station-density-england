@@ -55,9 +55,15 @@ def blocks_of(station: int) -> pd.DataFrame:
     return pd.DataFrame({"homes": d["homes"][i] / 10, "new": d["new"][i] / 10, **{k: d[k][i] / 100 for k in ("dev", "tight", "loose")}, "cut": d["cut"][i]}, index=i)
 
 
+def size(p: np.ndarray) -> float:
+    """The area inside an outline, in square metres."""
+    x, y = (p - p[0]).T
+    return float(abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2)
+
+
 def block_at(station: int, e: float, n: float) -> int | None:
-    """The street block of a station's list that holds a point."""
-    d = _blocks()
+    """The street block of a station's list that holds a point. Only outer outlines are kept, so a block inside another one is in both: the smallest wins."""
+    d, best = _blocks(), None
     for i in d["of"][d["list"][station]:d["list"][station + 1]].astype(int):
         p = outline(i)
         if not (p[:, 0].min() <= e <= p[:, 0].max() and p[:, 1].min() <= n <= p[:, 1].max()):
@@ -65,9 +71,9 @@ def block_at(station: int, e: float, n: float) -> int | None:
         x, y = p.T
         x2, y2 = np.roll(x, -1), np.roll(y, -1)
         cross = (y > n) != (y2 > n)
-        if (x[cross] + (n - y[cross]) * (x2[cross] - x[cross]) / (y2[cross] - y[cross]) > e).sum() % 2:
-            return i
-    return None
+        if (x[cross] + (n - y[cross]) * (x2[cross] - x[cross]) / (y2[cross] - y[cross]) > e).sum() % 2 and (best is None or size(p) < best[0]):
+            best = (size(p), i)
+    return None if best is None else int(best[1])
 
 
 @lru_cache(maxsize=1)

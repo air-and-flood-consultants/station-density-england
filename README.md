@@ -107,7 +107,7 @@ station-density list "East Hertfordshire"
 station-density list "East Hertfordshire" --csv stations.csv
 ```
 
-**The street blocks as a map file** (GeoJSON) for QGIS or another map program:
+**The street blocks as a map file** (GeoJSON) for QGIS or another map program. A block that lies inside another one comes later in the file and is drawn on top of it:
 
 ```bash
 station-density around "Hitchin" --geojson hitchin.geojson

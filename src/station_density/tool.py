@@ -277,8 +277,9 @@ def shapes(station: str) -> dict:
 
     i, out = find(station), []
     turn = Transformer.from_crs(27700, 4326, always_xy=True)
-    for j, b in tables.blocks_of(i).iterrows():
-        p = tables.outline(j)
+    lines = {j: tables.outline(j) for j in tables.blocks_of(i).index}
+    for j, b in sorted(tables.blocks_of(i).iterrows(), key=lambda x: (-tables.size(lines[x[0]]), x[0])):  # a block inside another one comes later, so it is drawn on top
+        p = lines[j]
         lon, lat = turn.transform(*np.vstack([p, p[:1]]).T)
         a = block(j, b)
         lo, hi = a.get("range", [None, None])
