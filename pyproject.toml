@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "station-density-england"
+version = "0.1.0"
+description = "How many homes per hectare stand around a station in England now, ring by ring and street block by street block, with a tested range"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+authors = [{ name = "Air & Flood Consultants" }]
+dependencies = ["numpy>=1.26", "pandas>=2.1", "pyproj>=3.6"]
+
+[project.optional-dependencies]
+mcp = ["mcp>=2,<3"]
+build = ["requests>=2.31", "geopandas>=1.0", "shapely>=2.1", "pyogrio>=0.9", "pyarrow>=15", "rasterio", "scipy>=1.11", "xgboost>=2"]
+test = ["pytest"]
+
+[project.scripts]
+station-density = "station_density.cli:main"
+station-density-mcp = "station_density.mcp_server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/station_density"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"data" = "station_density/data"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
